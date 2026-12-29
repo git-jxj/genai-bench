@@ -168,6 +168,28 @@ class AggregatedMetricsCollector:
             )
             return
 
+        # The CLI saves these counts even if no latency samples can be aggregated.
+        self.aggregated_metrics.num_error_requests = sum(
+            self.aggregated_metrics.error_codes_frequency.values()
+        )
+        self.aggregated_metrics.num_requests = (
+            self.aggregated_metrics.num_completed_requests
+            + self.aggregated_metrics.num_error_requests
+        )
+        self.aggregated_metrics.error_rate = (
+            self.aggregated_metrics.num_error_requests
+            / self.aggregated_metrics.num_requests
+            if self.aggregated_metrics.num_requests > 0
+            else 0
+        )
+
+        if self.aggregated_metrics.error_rate >= 0.5:
+            logger.warning(
+                f"‼️ Error rate {self.aggregated_metrics.error_rate}"
+                f" for current run is at least 0.5! Please "
+                f"check logs from genai-bench and server!"
+            )
+
         # Calculate statistical aggregates for each metric
         filtered_keys: List[str] = [
             key
@@ -246,28 +268,6 @@ class AggregatedMetricsCollector:
         self.aggregated_metrics.mean_total_tokens_throughput_tokens_per_s = (
             total_tokens_sum / self.aggregated_metrics.run_duration
         )
-
-        # Calculate error rate
-        self.aggregated_metrics.num_error_requests = sum(
-            self.aggregated_metrics.error_codes_frequency.values()
-        )
-        self.aggregated_metrics.num_requests = (
-            self.aggregated_metrics.num_completed_requests
-            + self.aggregated_metrics.num_error_requests
-        )
-        self.aggregated_metrics.error_rate = (
-            self.aggregated_metrics.num_error_requests
-            / self.aggregated_metrics.num_requests
-            if self.aggregated_metrics.num_requests > 0
-            else 0
-        )
-
-        if self.aggregated_metrics.error_rate >= 0.5:
-            logger.warning(
-                f"‼️ Error rate {self.aggregated_metrics.error_rate}"
-                f" for current run is greater than 0.5! Please "
-                f"check logs from genai-bench and server!"
-            )
 
         # Calculate requests per minute
         self.aggregated_metrics.requests_per_second = (

@@ -340,6 +340,24 @@ def test_save_metrics(aggregated_metrics_collector, tmp_path):
     assert saved_data["aggregated_metrics"]["num_requests"] == 1
 
 
+def test_debug_metrics_when_all_requests_fail(aggregated_metrics_collector, tmp_path):
+    for code in (500, 503):
+        aggregated_metrics_collector.add_single_request_metrics(
+            RequestLevelMetrics(error_code=code, error_message="Server error")
+        )
+
+    with pytest.raises(ValueError, match="No values found for metric"):
+        aggregated_metrics_collector.aggregate_metrics_data(0, 1, 0.0, 0.0)
+
+    # The CLI saves a debug file when aggregation fails.
+    debug_path = tmp_path / "debug.json"
+    aggregated_metrics_collector.save(str(debug_path))
+    metrics = json.loads(debug_path.read_text())["aggregated_metrics"]
+    assert metrics["num_requests"] == 2
+    assert metrics["num_error_requests"] == 2
+    assert metrics["error_rate"] == 1.0
+
+
 def test_aggregate_empty_metrics(aggregated_metrics_collector, tmp_path, caplog):
     with caplog.at_level(logging.WARNING):
         aggregated_metrics_collector.aggregate_metrics_data(0, 1, 0.0, 0.0)
